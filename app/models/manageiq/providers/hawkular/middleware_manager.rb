@@ -508,11 +508,20 @@ module ManageIQ::Providers
                                          MiddlewareServer)
           end
         end
-        operation_connection = connection.operations(true)
-        if operation_name.nil?
-          operation_connection.invoke_generic_operation(parameters, &callback)
-        else
-          operation_connection.invoke_specific_operation(parameters, operation_name, &callback)
+
+        begin
+          operation_connection = connection.operations(true)
+
+          if operation_name.nil?
+            operation_connection.invoke_generic_operation(parameters, &callback)
+          else
+            operation_connection.invoke_specific_operation(parameters, operation_name, &callback)
+          end
+        rescue Errno::ECONNREFUSED => e
+          # This error is triggered if the server is offline, so we capture
+          # it and return a nice error notification, instead of raising a
+          # 500 error page.
+          callback.perform :failure, e
         end
       end
     end
