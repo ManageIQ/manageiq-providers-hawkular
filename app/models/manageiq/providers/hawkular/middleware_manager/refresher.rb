@@ -2,12 +2,16 @@ module ManageIQ::Providers::Hawkular
   class MiddlewareManager::Refresher < ManageIQ::Providers::BaseManager::Refresher
     include ::EmsRefresh::Refreshers::EmsRefresherMixin
 
+    def post_process_refresh_classes
+      [ManageIQ::Providers::Hawkular::MiddlewareManager::AlertPostRefresher]
+    end
+
     def preprocess_targets
       @targets_by_ems_id.each do |ems_id, targets|
         if targets.any? { |t| t.kind_of?(ExtManagementSystem) }
           # If the EMS is in the list of targets, full graph refresh is done.
           ems = @ems_by_ems_id[ems_id]
-          _log.info "Defaulting to full refresh for EMS: [#{ems.name}], id: [#{ems.id}]." if targets.length > 1
+          _log.info("Defaulting to full refresh for EMS: [#{ems.name}], id: [#{ems.id}].") if targets.length > 1
           targets.clear << ems
         elsif targets.any?
           # Assuming availabilities are being refreshed (since there is no other
