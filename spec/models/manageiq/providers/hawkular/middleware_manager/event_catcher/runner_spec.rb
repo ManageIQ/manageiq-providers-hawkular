@@ -80,4 +80,45 @@ describe ManageIQ::Providers::Hawkular::MiddlewareManager::EventCatcher::Runner 
       expect(hash[:full_data]).to be_an String
     end
   end
+
+  context "event_monitor" do
+    it "reset_event_monitor_handle" do
+      subject.send(:reset_event_monitor_handle)
+      expect(subject.instance_variable_get('@event_monitor_handle')).to be_nil
+    end
+
+    it "stop_event_monitor" do
+      subject.send(:stop_event_monitor)
+      expect(subject).to receive(:reset_event_monitor_handle)
+      expect(subject.instance_variable_get('@event_monitor_handle')).to be_nil
+    end
+
+    context "event_monitor_handle" do
+      it "event_monitor_handle not defined" do
+        VCR.use_cassette(described_class.name.underscore.to_s,
+                         :decode_compressed_response => true) do # , :record => :new_episodes) do
+          subject.instance_variable_set('@event_monitor_handle', nil)
+          subject.send(:event_monitor_handle)
+          expect(subject.instance_variable_get('@event_monitor_handle')).to be_an ManageIQ::Providers::Hawkular::MiddlewareManager::EventCatcher::Stream
+        end
+      end
+    end
+  end
+
+  it 'blacklist?' do
+    subject.instance_variable_set('@filtered_events', ['hawkular_event.critical', 'hawkular_datasource.ok'])
+    expect(subject.send(:blacklist?, "")).to be_falsey
+    expect(subject.send(:blacklist?, "hawkular_event.critical")).to be_truthy
+  end
+
+  it 'monitor_events' do
+    VCR.use_cassette(described_class.name.underscore.to_s,
+                     :decode_compressed_response => true) do # , :record => :new_episodes) do
+      subject.send(:event_monitor_handle)
+      monitor_handle = subject.instance_variable_get('@event_monitor_handle')
+      expect(monitor_handle).to receive(:start)
+      expect(subject).to receive(:reset_event_monitor_handle)
+      subject.send(:monitor_events)
+    end
+  end
 end
